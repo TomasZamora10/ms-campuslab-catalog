@@ -52,12 +52,51 @@ spring:
     template:
       mandatory: true
 
+  # Productor Kafka del topico catalog.stock.events (ver KafkaProducerConfig
+  # y CatalogStockKafkaPublisher). Con infra/kafka/docker-compose.yml en local:
+  #   KAFKA_BOOTSTRAP_SERVERS=localhost:29092,localhost:29093,localhost:29094
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:100.26.47.196:9092}
+    client-id: ms-campuslab-catalog
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      batch-size: 16384
+      compression-type: lz4
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+        linger.ms: 10
+        request.timeout.ms: 10000
+        delivery.timeout.ms: 30000
+        # El PUT de stock no queda colgado mas de 5 s si Kafka no responde.
+        max.block.ms: 5000
+    admin:
+      fail-fast: false
+
 # Exchange y routing key de la alerta de stock agotado (ver RabbitMqProperties).
 # Deben coincidir con el binding email.* de ms-campuslab-notify.
 campuslab:
   rabbitmq:
     exchange: ${RABBITMQ_TOPIC_EXCHANGE:cmd.topic}
     stock-agotado-routing-key: email.stock-agotado
+  # Administracion del topico catalog.stock.events (ver KafkaTopicProperties):
+  # - cleanup.policy compact: changelog del stock, Kafka conserva siempre el
+  #   ultimo evento de cada recurso (key) en vez de borrar por antiguedad.
+  # - min.compaction.lag.ms 1 h: ningun evento se compacta antes de una hora,
+  #   asi audit alcanza a registrar todos los cambios intermedios.
+  # - segment.ms 1 dia: solo los segmentos cerrados se compactan.
+  # - Menos trafico que bookings.events: 3 particiones bastan.
+  kafka:
+    topic:
+      name: catalog.stock.events
+      partitions: ${KAFKA_CATALOG_PARTITIONS:3}
+      replicas: ${KAFKA_TOPIC_REPLICAS:3}
+      min-insync-replicas: ${KAFKA_TOPIC_MIN_ISR:2}
+      cleanup-policy: compact
+      min-compaction-lag-ms: 3600000
+      segment-ms: 86400000
 
 management:
   endpoints:
