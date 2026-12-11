@@ -29,14 +29,20 @@
         </dependency>
 
         <!--
-            Mensajeria: catalog recibe/emite notificaciones puntuales sobre
-            stock/cupo (ej. alertas de bajo stock) via colas RabbitMQ. No usa
-            Kafka: no es la fuente de un stream de eventos de dominio, esa
-            responsabilidad es de bookings.
+            Mensajeria:
+            - RabbitMQ: alerta puntual de stock agotado (comando para que
+              ms-campuslab-notify envie un email).
+            - Kafka: stream de cambios de stock/cupo (topico
+              catalog.stock.events, compactado por recurso) que consume
+              ms-campuslab-audit para el timeline.
         -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka</artifactId>
         </dependency>
 
         <!-- Persistencia JPA -->
@@ -80,6 +86,12 @@
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Broker Kafka embebido para pruebas de integracion reales -->
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
